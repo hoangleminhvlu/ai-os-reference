@@ -6,7 +6,7 @@ import copy
 import os
 import sys
 
-from docx.oxml import parse_xml
+from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 from docx.table import Table
 from docx.text.paragraph import Paragraph
@@ -197,3 +197,21 @@ def renumber_shots(doc):
                                 lambda m: f"Ảnh màn hình {mapping.get(m.group(1), m.group(1))}", t.text)
     doc.changes.append(f"Đánh lại số ảnh màn hình: {mapping}")
     return mapping
+
+
+def flip_label(doc, needle, old="ĐANG PHÁT TRIỂN", new="ĐÃ CÓ", nth=0):
+    """Đổi nhãn trạng thái trong đoạn (cả đoạn trong bảng) chứa needle: run nhãn thứ nth có chữ old được thay bằng nhãn new
+    (định dạng của nhãn new)."""
+    paras = [p for p in doc.body.iter(qn("w:p")) if needle in doc.text_of(p)]
+    if len(paras) != 1:
+        raise SystemExit(f"flip_label: '{needle[:60]}' thấy {len(paras)} đoạn")
+    runs = [r for r in paras[0].findall(qn("w:r")) if doc.text_of(r).strip() == old]
+    r = runs[nth]
+    for x in list(r):
+        r.remove(x)
+    r.append(copy.deepcopy(doc.label_rpr[new]))
+    t = OxmlElement("w:t")
+    t.set(qn("xml:space"), "preserve")
+    t.text = f" {new} "
+    r.append(t)
+    doc.changes.append(f"Nhãn {old} -> {new}: {needle[:60]}")
