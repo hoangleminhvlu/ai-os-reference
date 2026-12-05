@@ -59,6 +59,8 @@ def code_after(doc, anchor, lines, _tpl={}):
 def note_plain(doc, anchor, kind, markup, blank_template):
     """Hộp kind với thân chữ Arial thường: hộp mẫu đầu tiên của TL2 bắt đầu bằng mã nguồn (Consolas), nên lấy định dạng
     thân hộp từ hộp Lưu ý, giữ chữ đậm."""
+    import docx
+    from docedit import is_bold
     last = doc.note_after(anchor, kind, markup, blank_template=blank_template)
     box = last.getprevious()
     ref = next(e for e in doc.elements() if e.tag == qn("w:tbl") and doc.text_of(e).startswith("Lưu ý."))

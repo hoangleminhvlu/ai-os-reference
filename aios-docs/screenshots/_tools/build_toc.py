@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Điền sẵn mục lục (trường TOC \\o "1-2") cho TL1, TL2 khi không có Word:
+"""Điền sẵn mục lục (trường TOC \\o "1-2") cho TL1, TL2, TL3 khi không có Word:
 - gắn bookmark _Toc… vào mỗi tiêu đề Heading1/Heading2,
 - viết kết quả trường TOC gồm các dòng có liên kết, dấu chấm dẫn và PAGEREF (Word vẫn Update Field được),
 - số trang lấy từ PDF do LibreOffice xuất; chạy hai lượt để số trang ổn định sau khi mục lục chiếm chỗ.
@@ -19,9 +19,10 @@ DOCS = "/home/local/ai-reference/aios-docs"
 WIN_DIR = "/mnt/c/Users/Public/ithunder_shots/docs/toc"
 WIN_DIR_W = r"C:\Users\Public\ithunder_shots\docs\toc"
 SOFFICE = "/mnt/c/Program Files/LibreOffice/program/soffice.exe"
-NOTE = ("Mục lục cập nhật ngày 01/12/2026. Nếu sửa tài liệu trong Word, bấm chuột phải vào mục lục "
+NOTE = ("Mục lục cập nhật ngày 06/12/2026. Nếu sửa tài liệu trong Word, bấm chuột phải vào mục lục "
         "rồi chọn Update Field để cập nhật số trang.")
-FILES = ["iThunder_AI_OS_TL1_Huong_dan_su_dung_AI_Workspace", "iThunder_AI_OS_TL2_Cai_dat_va_Van_hanh_AI_Platform"]
+FILES = ["iThunder_AI_OS_TL1_Huong_dan_su_dung_AI_Workspace", "iThunder_AI_OS_TL2_Cai_dat_va_Van_hanh_AI_Platform",
+         "iThunder_AI_OS_TL3_Huong_dan_Ban_Giao_duc"]
 W = nsdecls("w")
 
 
