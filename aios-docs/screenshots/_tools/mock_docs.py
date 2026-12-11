@@ -124,6 +124,21 @@ def data_files(domain: str, subdir: str = "", authorization: str = Header(None))
     return {"status": "SUCCESS", "subdir": subdir, "folders": folders, "files": files, "rag_only": rag_only}
 
 
+@app.get("/api/data/file/text")
+def data_file_text(domain: str, path: str, authorization: str = Header(None)):
+    user_of(authorization)
+    content = ("# Biên bản họp nhóm thực tập 16/11/2026\n\n"
+               "**Thành phần:** GVHD và 4 sinh viên nhóm LAB-AI (dữ liệu mẫu).\n\n"
+               "## Nội dung\n\n"
+               "1. Rà soát tiến độ tuần 3 theo Quy chế thực tập năm 2026.\n"
+               "2. Thống nhất mẫu báo cáo tuần và lịch nộp nhật ký.\n"
+               "3. Phân công chuẩn bị bài trình bày giữa kỳ.\n\n"
+               "## Kết luận\n\n"
+               "- Nộp báo cáo tuần trước 17:00 thứ Sáu.\n"
+               "- Cuộc họp tiếp theo: 23/11/2026.\n")
+    return {"status": "SUCCESS", "content": content, "truncated": False}
+
+
 MODELS = [
     {"name": "qwen3:32b", "runtime": "dgx", "runtime_name": "Máy chủ AI DGX Spark", "capabilities": ["completion", "tools"], "loaded": True,
      "parameter_size": "32.8B", "location": "onpremise"},
