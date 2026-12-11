@@ -107,27 +107,23 @@ def public_clouds(q: str = "", include_private: bool = False, authorization: str
     return {"status": "SUCCESS", "clouds": items, "max_opened": 10, "can_include_private": True}
 
 
-@app.get("/api/data/files")
-def data_files(domain: str, subdir: str = "", authorization: str = Header(None)):
-    user_of(authorization)
-    f = lambda name, size, state, chunks, mod: {
-        "path": f"{subdir}/{name}" if subdir else name, "name": name, "folder": subdir, "ext": os.path.splitext(name)[1], "size": 1,
-        "size_display": size, "modified": mod, "chunk_count": chunks, "last_sync": "2026-11-10T08:05:00Z" if chunks else None,
-        "sync_state": state, "rag_id": name if chunks else None}
-    files = [f("Quy_che_thuc_tap_2026.pdf", "793.3 KB", "synced", 64, "2026-11-10T08:00:00Z"),
-             f("Huong_dan_GVHD_thuc_tap.docx", "117.2 KB", "outdated", 12, "2026-11-15T08:00:00Z"),
-             f("Bien_ban_hop_16-11.md", "4.1 KB", "not_synced", 0, "2026-11-16T08:00:00Z")]
-    folders = [] if subdir else [{"name": "Bao_cao_2026", "path": "Bao_cao_2026", "rag_files": 7},
-                                 {"name": "Bieu_mau", "path": "Bieu_mau", "rag_files": 0}]
-    rag_only = [] if subdir else [{"id": "r9", "name": "Thong_bao_lich_bao_ve.pdf", "path": "Thong_bao_lich_bao_ve.pdf", "origin": "deleted",
-                                   "chunk_count": 18, "size_display": "88 KB", "last_sync": "2026-10-01T08:00:00Z"}]
-    return {"status": "SUCCESS", "subdir": subdir, "folders": folders, "files": files, "rag_only": rag_only}
+# ── Kho Dữ liệu mẫu trên đĩa tạm + Metadata THẬT (data_meta: service, router; chỉ mục trong bộ nhớ) ─────────────────
+from fastapi.responses import FileResponse  # noqa: E402
+from data_meta import service as DM  # noqa: E402
+from data_meta.index import MemoryMetaStore  # noqa: E402
+from data_meta.router import create_data_meta_router  # noqa: E402
+
+DATA_ROOT = tempfile.mkdtemp(prefix="mock_data_")
+SAMPLE_FILES = [  # (tên, cỡ hiển thị, trạng thái RAG, số đoạn, thời điểm sửa)
+    ("Quy_che_thuc_tap_2026.pdf", "793.3 KB", "synced", 64, "2026-11-10T08:00:00Z"),
+    ("Huong_dan_GVHD_thuc_tap.docx", "117.2 KB", "outdated", 12, "2026-11-15T08:00:00Z"),
+    ("Bien_ban_hop_16-11.md", "4.1 KB", "not_synced", 0, "2026-11-16T08:00:00Z"),
+    ("Le_khai_giang_2026.jpg", "412.6 KB", "not_synced", 0, "2026-11-18T08:00:00Z"),
+]
+INLINE = {".pdf", ".txt", ".md", ".jpg", ".jpeg", ".png", ".mp3", ".m4a", ".mp4"}
 
 
-@app.get("/api/data/file/text")
-def data_file_text(domain: str, path: str, authorization: str = Header(None)):
-    user_of(authorization)
-    content = ("# Biên bản họp nhóm thực tập 16/11/2026\n\n"
+MEETING_NOTE = ("# Biên bản họp nhóm thực tập 16/11/2026\n\n"
                "**Thành phần:** GVHD và 4 sinh viên nhóm LAB-AI (dữ liệu mẫu).\n\n"
                "## Nội dung\n\n"
                "1. Rà soát tiến độ tuần 3 theo Quy chế thực tập năm 2026.\n"
@@ -136,6 +132,140 @@ def data_file_text(domain: str, path: str, authorization: str = Header(None)):
                "## Kết luận\n\n"
                "- Nộp báo cáo tuần trước 17:00 thứ Sáu.\n"
                "- Cuộc họp tiếp theo: 23/11/2026.\n")
+
+
+def _sample_image(path, pdf=False):
+    """Ảnh minh họa vẽ bằng PIL (không phải ảnh thật): hội trường, phông chữ, hàng ghế; PDF: trang quy chế."""
+    from PIL import Image, ImageDraw, ImageFont
+    font = lambda n: ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", n)
+    if pdf:
+        img = Image.new("RGB", (1240, 1754), "white")
+        d = ImageDraw.Draw(img)
+        d.text((620, 160), "QUY CHẾ THỰC TẬP NĂM 2026", font=font(44), fill=(20, 40, 80), anchor="mm")
+        d.text((620, 230), "(dữ liệu mẫu)", font=font(28), fill=(110, 110, 110), anchor="mm")
+        for k in range(26):
+            d.rectangle([140, 330 + k * 46, 1100 - (k % 4) * 90, 346 + k * 46], fill=(205, 212, 222))
+        img.save(path, "PDF")
+        return
+    img = Image.new("RGB", (1200, 800))
+    d = ImageDraw.Draw(img)
+    for y in range(800):                                              # tường hội trường
+        c = 225 - y // 12
+        d.line([(0, y), (1200, y)], fill=(c, c - 8, c - 30))
+    d.rectangle([0, 470, 1200, 520], fill=(120, 30, 40))              # sân khấu
+    d.rectangle([180, 90, 1020, 400], fill=(22, 58, 120))             # phông
+    d.text((600, 190), "LỄ KHAI GIẢNG", font=font(72), fill=(255, 215, 90), anchor="mm")
+    d.text((600, 290), "NĂM HỌC 2026 – 2027", font=font(48), fill="white", anchor="mm")
+    d.rectangle([550, 400, 650, 470], fill=(150, 80, 40))             # bục
+    for r in range(4):                                                # hàng ghế
+        for i in range(16):
+            x, y = 20 + i * 75 + (r % 2) * 30, 560 + r * 60
+            d.ellipse([x, y, x + 44, y + 44], fill=(60 + r * 12, 70 + r * 12, 95 + r * 12))
+    img.save(path, "JPEG", quality=88)
+
+
+def store_folder(domain, user_id):
+    folder = os.path.join(DATA_ROOT, domain.replace("/", "_"), str(user_id) if domain == "Personal" else "")
+    if not os.path.isdir(folder):
+        os.makedirs(folder)
+        for name, *_ in SAMPLE_FILES:
+            p = os.path.join(folder, name)
+            if name.endswith(".jpg"):
+                _sample_image(p)
+            elif name.endswith(".pdf"):
+                _sample_image(p, pdf=True)
+            elif name.endswith(".md"):
+                open(p, "w", encoding="utf-8").write(MEETING_NOTE)
+            else:
+                open(p, "w", encoding="utf-8").write("Dữ liệu mẫu\n")
+    return os.path.realpath(folder)
+
+
+def require_store(user, domain, needed="read"):
+    col = next((c for c in COLS + PUBLIC_CLOUDS if c["storage_key"] == domain), None)
+    if col is None:
+        raise HTTPException(404, "Không tìm thấy Kho")
+    perm = col["permission"] if user["user_role"] == "admin" or domain == "Personal" else "read"
+    if needed == "manage" and perm != "manage":
+        raise HTTPException(403, f"Vai trò '{user['user_role']}' chỉ có quyền khai thác Kho '{col['display_name']}'!")
+    return {**col, "key": domain, "permission": perm}
+
+
+def resolve_file(folder, rel):
+    parts = [p for p in str(rel).split("/") if p]
+    if not parts or any(p == ".." or p.startswith(".") for p in parts):
+        raise HTTPException(400, "Đường dẫn tập tin không hợp lệ!")
+    return os.path.realpath(os.path.join(folder, *parts))
+
+
+DM.store = MemoryMetaStore()
+DM.hooks.require_store = require_store
+DM.hooks.folder_of = store_folder
+DM.hooks.resolve_file = resolve_file
+DM.hooks.relpath = lambda folder, p: os.path.relpath(p, folder).replace(os.sep, "/")
+DM.hooks.reserved = lambda folder, parts: False
+DM.hooks.accessible = lambda user: [require_store(user, c["storage_key"]) for c in COLS]
+DM.hooks.audit = lambda *a: None
+def _meta_user(authorization: str = Header(None)):
+    return user_of(authorization)
+
+
+app.include_router(create_data_meta_router(_meta_user))
+
+# Metadata mẫu của Nguyễn Văn An (admin, uid 1001) trong Kho Cá nhân và Công khai
+_ADMIN = user_of("Bearer 1001")
+for _dom in ("Personal", "Public"):
+    DM.put_metadata(_ADMIN, _dom, "Quy_che_thuc_tap_2026.pdf", {"template": "general", "values": {
+        "title": "Quy chế thực tập năm 2026", "creator": "Phòng Đào tạo", "subject": ["thực tập", "quy chế", "sinh viên"],
+        "description": "Quy định thời gian, hồ sơ, đánh giá thực tập của sinh viên năm 2026 (dữ liệu mẫu).",
+        "date": "2026-11-10", "language": "vi", "rights": "Dùng nội bộ"}, "extra": []})
+    DM.put_metadata(_ADMIN, _dom, "Le_khai_giang_2026.jpg", {"template": "image", "values": {
+        "title": "Lễ khai giảng năm học 2026–2027", "place": "Hội trường Cơ sở 3", "taken_date": "2026-09-05",
+        "author": "Phòng Truyền thông", "tags": ["khai giảng", "sự kiện"],
+        "description": "Ảnh toàn cảnh hội trường trong lễ khai giảng (ảnh minh họa)."},
+        "extra": [{"label": "Mã hồ sơ", "value": "TT-2026-015"}]})
+
+
+def _size(p):
+    n = os.path.getsize(p)
+    return f"{n / 1024:.1f} KB" if n >= 1024 else f"{n} B"
+
+
+@app.get("/api/data/files")
+def data_files(domain: str, subdir: str = "", authorization: str = Header(None)):
+    u = user_of(authorization)
+    folder = store_folder(domain, u["user_id"])
+    meta = DM.annotate([os.path.join(folder, n) for n, *_ in SAMPLE_FILES]) if not subdir else {}
+    f = lambda name, size, state, chunks, mod: {
+        "path": f"{subdir}/{name}" if subdir else name, "name": name, "folder": subdir, "ext": os.path.splitext(name)[1], "size": 1,
+        "size_display": _size(os.path.join(folder, name)) if name.endswith((".jpg", ".pdf", ".md")) and not subdir else size, "modified": mod, "chunk_count": chunks, "last_sync": "2026-11-10T08:05:00Z" if chunks else None,
+        "sync_state": state, "rag_id": name if chunks else None,
+        "rag_capable": name.lower().endswith(tuple(Config.DATA_FILE_EXTENSIONS)), "inline": os.path.splitext(name)[1] in INLINE,
+        "has_meta": False, "meta_title": "", "meta_template": "", **meta.get(os.path.join(folder, name), {})}
+    files = [f(*x) for x in SAMPLE_FILES]
+    folders = [] if subdir else [{"name": "Bao_cao_2026", "path": "Bao_cao_2026", "rag_files": 7},
+                                 {"name": "Bieu_mau", "path": "Bieu_mau", "rag_files": 0}]
+    rag_only = [] if subdir else [{"id": "r9", "name": "Thong_bao_lich_bao_ve.pdf", "path": "Thong_bao_lich_bao_ve.pdf", "origin": "deleted",
+                                   "chunk_count": 18, "size_display": "88 KB", "last_sync": "2026-10-01T08:00:00Z"}]
+    return {"status": "SUCCESS", "subdir": subdir, "folders": folders, "files": files, "rag_only": rag_only,
+            "allowed_extensions": list(Config.DATA_STORE_EXTENSIONS), "rag_extensions": list(Config.DATA_FILE_EXTENSIONS),
+            "metadata_enabled": os.environ.get("MOCK_METADATA", "1") == "1", "max_upload_mb": 50}
+
+
+@app.get("/api/data/file/raw")
+def data_file_raw(domain: str, path: str, authorization: str = Header(None)):
+    u = user_of(authorization)
+    p = resolve_file(store_folder(domain, u["user_id"]), path)
+    if not os.path.isfile(p):
+        raise HTTPException(404, "Không tìm thấy tập tin trong Kho Dữ liệu!")
+    media = {".jpg": "image/jpeg", ".pdf": "application/pdf"}.get(os.path.splitext(p)[1], "text/plain; charset=utf-8")
+    return FileResponse(p, media_type=media, filename=os.path.basename(p), content_disposition_type="inline")
+
+
+@app.get("/api/data/file/text")
+def data_file_text(domain: str, path: str, authorization: str = Header(None)):
+    user_of(authorization)
+    content = MEETING_NOTE
     return {"status": "SUCCESS", "content": content, "truncated": False}
 
 
