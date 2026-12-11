@@ -488,6 +488,33 @@ app.include_router(create_comm_router(lambda authorization=Header(None): user_of
                                       ["http://localhost:5175", "http://127.0.0.1:5175"]))
 
 
+# ── Trợ lý AI lập trình: router /api/agent THẬT (agent_gateway; kho khóa trong bộ nhớ, AI Tokens hôm nay giả lập) ──
+# Chỉ có khi mã AI Platform có agent_gateway (nhánh agent-gateway-design của iThunder-AI-OS, chưa hợp nhất 11/12/2026).
+try:
+    from agent_gateway import keys as AgentKeys, quota as AgentQuota  # noqa: E402
+    from agent_gateway.router import create_agent_router  # noqa: E402
+except ImportError:
+    AgentKeys = None
+if AgentKeys:
+    Config.AGENT_API_ENABLED = True
+    Config.BACKEND_URL = "https://aigate.ai-tech.vn"
+    AgentKeys.store = AgentKeys.MemoryKeyStore()
+    AgentQuota.used_lookup = lambda uid, since: {"1001": 3_250_000, "1101": 846_200}.get(uid, 0)
+    _now = datetime.now(timezone.utc)
+    for _uid, _name, _days, _scopes, _used, _client, _revoke in [
+            ("1101", "Qwen Code máy bàn", 7, ["models"], None, "", True),
+            ("1101", "Claude Code laptop", 30, ["models", "mcp"], timedelta(hours=2), "claude-cli", False),
+            ("1101", "OpenCode laptop", 30, ["models", "mcp"], timedelta(minutes=12), "opencode", False),
+            ("1001", "Claude Code", 30, ["models", "mcp"], timedelta(hours=3), "claude-cli", False)]:
+        _u = {"user_id": _uid, "user_name": NAMES[_uid][0], "user_role": NAMES[_uid][1]}
+        _, _rec = AgentKeys.issue(_u, _name, _days, _scopes)
+        if _used:
+            AgentKeys.store.rows[_rec["id"]].update(last_used_at=_now - _used, last_client=_client)
+        if _revoke:
+            AgentKeys.revoke(_rec["id"], _u, False)
+    app.include_router(create_agent_router(lambda authorization=Header(None): user_of(authorization), lambda *a, **k: None))
+
+
 @app.get("/api/{rest:path}")
 def stub(rest: str):
     return []

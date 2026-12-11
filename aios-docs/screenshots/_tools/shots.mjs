@@ -56,6 +56,12 @@ const jobs = {
     const p = await page(S); await p.goto(BASE + '/identity'); await p.waitForTimeout(1500);
     await p.getByText('Phân vùng', { exact: true }).first().click(); await p.waitForTimeout(1800); await shot(p, 'tl2_04_clouds');
   },
+  // Trợ lý AI lập trình (/agents) của Trần Minh Khoa (member): cần mock_docs.py chạy trên mã AI Platform có agent_gateway
+  async tl1_23_agents() {
+    const u = { ...JSON.parse(S.tara_user), userId: '1101', ownerId: 'NV011', userName: 'Trần Minh Khoa', userRole: 'member' };
+    const p = await page({ ...S, tara_token: '1101', tara_user: JSON.stringify(u) }); await p.goto(BASE + '/agents'); await p.waitForTimeout(2500);
+    await shot(p, 'tl1_23_agents');
+  },
 };
 for (const [n, f] of Object.entries(jobs)) if (!only.length || only.includes(n)) { try { await f(); console.log('ok', n); } catch (e) { console.log('FAIL', n, e.message.split('\n')[0]); } }
 await b.close();
