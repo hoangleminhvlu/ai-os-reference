@@ -59,6 +59,8 @@ const jobs = {
     const sel = p.locator('select').filter({ hasText: 'Chọn môn' });
     await sel.selectOption(await sel.locator('option', { hasText: '71ITDS30203' }).getAttribute('value')); await p.waitForTimeout(1500); await shot(p, 'tl3_12_manage'); },
   async tl3_13_admin() { const p = await page('admin'); await go(p, '/edu?tab=admin'); await shot(p, 'tl3_13_admin'); },
+  // Trợ lý AI lập trình (/agents) của giảng viên: cần mock_edu.py chạy trên mã có agent_gateway, Vite từ ~/ai-work-edu
+  async tl3_14_agents() { const p = await page('gv'); await go(p, '/agents'); await p.waitForTimeout(1500); await shot(p, 'tl3_14_agents'); },
 };
 (async () => {
   browser = await chromium.launch({ executablePath: exe });

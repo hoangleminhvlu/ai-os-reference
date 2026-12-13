@@ -1,9 +1,11 @@
 // Vite chỉ để chụp ảnh tài liệu: gốc là ai-work (mã nhánh main), /api và /ws chuyển về AI Gateway giả lập 127.0.0.1:8098.
+// DOCS_WORKSPACE đổi thư mục AI Workspace (vd. /home/local/ai-work-edu cho TL3); chạy Vite TỪ thư mục đó (Tailwind).
 // localStorage "shot_web"=1: chạy như bản Web (API_GATEWAY_URL cố định = chính tên miền), không hiện mục chọn AI Gateway.
 // localStorage "shot_view": màn hình xác thực ban đầu (FACEID...).
 // Web App đã đóng mặc định (WEB_APP_ACCESS); công cụ chụp ảnh mở lại, trừ khi localStorage "shot_portal"=1 (chụp trang Web đã đóng).
 import { createRequire } from 'node:module';
-const require = createRequire('/home/local/ai-work/package.json');
+const ROOT = process.env.DOCS_WORKSPACE || '/home/local/ai-work';
+const require = createRequire(ROOT + '/package.json');
 const react = require('@vitejs/plugin-react').default ?? require('@vitejs/plugin-react');
 
 const docShots = {
@@ -20,7 +22,7 @@ const docShots = {
 };
 
 export default {
-  root: '/home/local/ai-work',
+  root: ROOT,
   configFile: false,
   plugins: [react(), docShots],
   server: {
