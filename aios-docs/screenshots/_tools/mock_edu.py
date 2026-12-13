@@ -8,6 +8,7 @@ tạm DOCS-EDU (xóa khi khởi động và khi dừng). Cổng 8098 (như mock_
     cd aios-docs/screenshots/_tools
     /usr/local/venv/bin/python3 mock_edu.py
     # Bearer = uidNumber: 1001 Quản trị đào tạo, 2001 GV, 2002 GV giám sát môn, 3001 SV, 3009 SV chưa đăng ký
+    # Mặc định dùng mã ~/ai-platform-edu (đổi bằng DOCS_AIP); có agent_gateway thì thêm router /api/agent THẬT (khóa mẫu).
 """
 import asyncio
 import atexit
@@ -19,7 +20,7 @@ import textwrap
 import time
 from datetime import datetime, timedelta, timezone
 
-AIP = "/home/local/ai-platform"
+AIP = os.environ.get("DOCS_AIP", "/home/local/ai-platform-edu")   # mã AI Platform Bản Giáo dục (iThunder-AI-OS-EDU)
 ORG = "DOCS-EDU"
 TMP = tempfile.mkdtemp(prefix="docs_edu_")
 os.environ.update(ORGID=ORG, ORGNAME="Khoa Công nghệ Thông tin (mẫu)", EDITION="edu", CLOUDDIR=TMP, EDU_DEVOPS_RUNNER="fake",
@@ -205,6 +206,29 @@ app.include_router(XR.create_exam_router(current_user))
 app.include_router(GR.create_grad_router(current_user))
 app.include_router(DR.create_devops_router(current_user))
 app.include_router(XA.create_archive_router(current_user))
+
+# ── Trợ lý AI lập trình: router /api/agent THẬT (agent_gateway; kho khóa trong bộ nhớ, AI Tokens hôm nay giả lập) ──
+try:
+    from agent_gateway import keys as AgentKeys, quota as AgentQuota  # noqa: E402
+    from agent_gateway.router import create_agent_router  # noqa: E402
+except ImportError:
+    AgentKeys = None
+if AgentKeys:
+    Config.AGENT_API_ENABLED = True
+    Config.BACKEND_URL = "https://aigate.example.edu.vn"
+    AgentKeys.store = AgentKeys.MemoryKeyStore()
+    AgentQuota.used_lookup = lambda uid, since: {"2001": 412_600, "1001": 1_250_000}.get(uid, 0)
+    _now = datetime.now(timezone.utc)
+    for _uid, _name, _days, _scopes, _used, _client, _revoke in [
+            ("2001", "Qwen Code máy phòng Lab", 7, ["models"], None, "", True),
+            ("2001", "Claude Code laptop", 30, ["models", "mcp"], timedelta(hours=3), "claude-cli", False),
+            ("2001", "OpenCode bài giảng", 30, ["models", "mcp"], timedelta(minutes=18), "opencode", False)]:
+        _, _rec = AgentKeys.issue(current_user(_uid), _name, _days, _scopes)
+        if _used:
+            AgentKeys.store.rows[_rec["id"]].update(last_used_at=_now - _used, last_client=_client)
+        if _revoke:
+            AgentKeys.revoke(_rec["id"], current_user(_uid), False)
+    app.include_router(create_agent_router(current_user, lambda *a, **k: None))
 
 
 @app.get("/api/{rest:path}")
