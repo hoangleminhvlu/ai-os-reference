@@ -15,11 +15,11 @@ import docx
 from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls, qn
 
-DOCS = "/home/local/ai-reference/aios-docs"
+DOCS = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 WIN_DIR = "/mnt/c/Users/Public/ithunder_shots/docs/toc"
 WIN_DIR_W = r"C:\Users\Public\ithunder_shots\docs\toc"
 SOFFICE = "/mnt/c/Program Files/LibreOffice/program/soffice.exe"
-NOTE = ("Mục lục cập nhật ngày 28/12/2026. Nếu sửa tài liệu trong Word, bấm chuột phải vào mục lục "
+NOTE = ("Mục lục cập nhật ngày 01/01/2027. Nếu sửa tài liệu trong Word, bấm chuột phải vào mục lục "
         "rồi chọn Update Field để cập nhật số trang.")
 FILES = ["iThunder_AI_OS_TL1_Huong_dan_su_dung_AI_Workspace", "iThunder_AI_OS_TL2_Cai_dat_va_Van_hanh_AI_Platform",
          "iThunder_AI_OS_TL3_Huong_dan_Ban_Giao_duc"]
